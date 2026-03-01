@@ -1,0 +1,21 @@
+{
+  "name": "gamefik-content-engine",
+  "version": "1.0.0",
+  "description": "Motor de conteúdo automatizado para redes sociais da Gamefik",
+  "type": "module",
+  "main": "orchestrator.js",
+  "scripts": {
+    "dry-run": "node orchestrator.js dry-run",
+    "strategy": "node orchestrator.js strategy",
+    "generate": "node orchestrator.js generate",
+    "generate:publish": "node orchestrator.js generate:publish",
+    "analytics": "node orchestrator.js analytics",
+    "report": "node orchestrator.js report"
+  },
+  "dependencies": {
+    "dotenv": "^16.4.5"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}
