@@ -35,24 +35,19 @@ const jobState = {
 export function registerCronJobs() {
   log.info("📅 Registrando cron jobs do pipeline de 4 agentes...");
 
-  // Agent 1 — pesquisa diária às 08:00
-  cron.schedule("0 8 * * *", () => runJob("agent1"), { timezone: TZ });
+  // ⚠️ MODO TESTE — todos a cada 2 minutos (restaurar horários originais após teste)
+  // Original: agent1 "0 8 * * *" | agent2 "*/30 * * * *" | agent3 "0 11 * * *" | agent4 "15 11 * * *"
+  cron.schedule("*/2 * * * *", () => runJob("agent1"), { timezone: TZ });
+  cron.schedule("*/2 * * * *", () => runJob("agent2"), { timezone: TZ });
+  cron.schedule("*/2 * * * *", () => runJob("agent3"), { timezone: TZ });
+  cron.schedule("*/2 * * * *", () => runJob("agent4"), { timezone: TZ });
 
-  // Agent 2 — polling de aprovações a cada 30 minutos
-  cron.schedule("*/30 * * * *", () => runJob("agent2"), { timezone: TZ });
-
-  // Agent 3 — produção de imagens às 11:00
-  cron.schedule("0 11 * * *", () => runJob("agent3"), { timezone: TZ });
-
-  // Agent 4 — publicação no Instagram às 11:15
-  cron.schedule("15 11 * * *", () => runJob("agent4"), { timezone: TZ });
-
-  log.info("✅ Cron jobs registrados", {
+  log.info("✅ Cron jobs registrados (MODO TESTE)", {
     jobs: [
-      "agent1: pesquisa (08:00 diário)",
-      "agent2: aprovações (a cada 30min)",
-      "agent3: produção de imagens (11:00 diário)",
-      "agent4: publicação Instagram (11:15 diário)",
+      "agent1: pesquisa (a cada 2min)",
+      "agent2: aprovações (a cada 2min)",
+      "agent3: produção de imagens (a cada 2min)",
+      "agent4: publicação Instagram (a cada 2min)",
     ],
     timezone: TZ,
   });
