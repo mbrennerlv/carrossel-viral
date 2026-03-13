@@ -325,7 +325,7 @@ async function run() {
 
     // 6. Selecionar top N pelo score
     const selecionadas = ideiasValidas
-      .sort((a, b) => b.score_viralidade - a.score_viralidade)
+      .sort((a, b) => a.score_viralidade - b.score_viralidade)
       .slice(0, quantidadeDiaria);
 
     console.log(`[agent1] ${selecionadas.length} ideias selecionadas para salvar.`);
