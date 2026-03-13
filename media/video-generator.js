@@ -1,197 +1,147 @@
 /**
- * GAMEFIK — Gerador de Vídeos com Kie.ai (Veo 3)
- * API: https://api.kie.ai
- * Documentação: https://docs.kie.ai
+ * GAMEFIK — Gerador de Vídeos com Veo 3 Fast (Google AI Studio)
+ * Modelo: veo-3.0-fast-generate-001
+ * Endpoint: predictLongRunning → poll operation → download
  */
 
 import fs from "fs";
 import path from "path";
 
-const KIE_API_BASE = "https://api.kie.ai";
+const VEO_MODEL = process.env.VEO_MODEL || "veo-3.0-fast-generate-001";
+const GEMINI_API_BASE = "https://generativelanguage.googleapis.com/v1beta";
 
 /**
- * Gera um vídeo curto para Reels/TikTok via Kie.ai (Veo 3)
- * Processo: submit job → poll status → download
+ * Gera um vídeo curto para Reels via Veo 3 Fast (Google AI Studio)
+ * Processo: submit → poll operation → download
  */
 export async function generateVideo(videoPrompt, outputDir, filename, options = {}) {
-  const apiKey = process.env.KIE_AI_API_KEY;
-  if (!apiKey) throw new Error("KIE_AI_API_KEY não configurada no .env");
+  const apiKey = process.env.GOOGLE_AI_STUDIO_KEY;
+  if (!apiKey) throw new Error("GOOGLE_AI_STUDIO_KEY não configurada no .env");
 
   const {
-    duration = 6,           // segundos (5-8 para Reels)
-    aspectRatio = "9:16",   // vertical para Instagram/TikTok
-    model = "veo-3",        // modelo de vídeo
+    duration = 8,          // segundos (max 8 no Veo Fast)
+    aspectRatio = "9:16",  // vertical para Instagram Reels
   } = options;
 
-  console.log(`🎬 Enviando job de vídeo para Kie.ai...`);
-  console.log(`   Modelo: ${model} | Duração: ${duration}s | Ratio: ${aspectRatio}`);
+  console.log(`🎬 Enviando job de vídeo para Veo 3 Fast (Google AI Studio)...`);
+  console.log(`   Modelo: ${VEO_MODEL} | Duração: ${duration}s | Ratio: ${aspectRatio}`);
 
-  // Enriquecer prompt com contexto da Gamefik
   const enrichedPrompt = enrichVideoPrompt(videoPrompt);
 
-  // 1. Submeter job
-  const jobId = await submitVideoJob(apiKey, enrichedPrompt, {
-    duration,
-    aspectRatio,
-    model,
-  });
+  // 1. Submeter job (long-running operation)
+  const operationName = await submitVeoJob(apiKey, enrichedPrompt, { duration, aspectRatio });
+  console.log(`✅ Operação iniciada: ${operationName}`);
 
-  console.log(`✅ Job submetido: ${jobId}`);
+  // 2. Polling até concluir — retorna { type: "uri", uri, apiKey }
+  const result = await pollOperation(apiKey, operationName);
+  console.log(`✅ Vídeo gerado: ${result.uri}`);
 
-  // 2. Aguardar conclusão (polling)
-  const videoUrl = await pollVideoStatus(apiKey, jobId);
-
-  console.log(`✅ Vídeo gerado: ${videoUrl}`);
-
-  // 3. Download do vídeo
+  // 3. Download do vídeo via URI (autenticado com API key)
   fs.mkdirSync(outputDir, { recursive: true });
   const filepath = path.join(outputDir, `${filename}.mp4`);
-  await downloadFile(videoUrl, filepath);
-
+  await downloadVideoFromUri(result.uri, result.apiKey, filepath);
   console.log(`✅ Vídeo salvo: ${filepath}`);
 
   return {
     filepath,
     filename: `${filename}.mp4`,
-    jobId,
-    videoUrl,
+    operationName,
     prompt: enrichedPrompt,
     duration,
     aspectRatio,
+    model: VEO_MODEL,
   };
 }
 
-async function submitVideoJob(apiKey, prompt, options) {
+async function submitVeoJob(apiKey, prompt, options) {
+  const url = `${GEMINI_API_BASE}/models/${VEO_MODEL}:predictLongRunning?key=${apiKey}`;
+
   const body = {
-    prompt,
-    duration: options.duration,
-    aspect_ratio: options.aspectRatio,
-    model: options.model,
+    instances: [{ prompt }],
+    parameters: {
+      aspectRatio: options.aspectRatio,
+      durationSeconds: options.duration,
+      sampleCount: 1,
+    },
   };
 
-  const res = await fetch(`${KIE_API_BASE}/v1/video/generate`, {
+  const res = await fetch(url, {
     method: "POST",
-    headers: {
-      Authorization: `Bearer ${apiKey}`,
-      "Content-Type": "application/json",
-    },
+    headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
   });
 
+  const rawText = await res.text();
+  console.log(`📦 Veo submit status: ${res.status}`);
+  console.log(`📦 Veo submit resposta: ${rawText.substring(0, 300)}`);
+
   if (!res.ok) {
-    const err = await res.text();
-    throw new Error(`Kie.ai submit erro ${res.status}: ${err}`);
+    throw new Error(`Veo submit erro ${res.status}: ${rawText}`);
   }
 
-  const data = await res.json();
+  const data = JSON.parse(rawText);
+  const operationName = data.name;
+  if (!operationName) {
+    throw new Error(`Veo não retornou operation name: ${rawText}`);
+  }
 
-  // Kie.ai retorna job_id ou task_id dependendo do endpoint
-  const jobId = data.job_id || data.task_id || data.id;
-  if (!jobId) throw new Error(`Kie.ai não retornou job_id: ${JSON.stringify(data)}`);
-
-  return jobId;
+  return operationName;
 }
 
-async function pollVideoStatus(apiKey, jobId, maxAttempts = 60, intervalMs = 10000) {
+async function pollOperation(apiKey, operationName, maxAttempts = 60, intervalMs = 10000) {
   console.log(`⏳ Aguardando geração do vídeo (pode levar 2-5 min)...`);
+
+  // Usar o endpoint de operations do Google
+  const url = `${GEMINI_API_BASE}/${operationName}?key=${apiKey}`;
 
   for (let attempt = 1; attempt <= maxAttempts; attempt++) {
     await delay(intervalMs);
 
-    const res = await fetch(`${KIE_API_BASE}/v1/video/status/${jobId}`, {
-      headers: { Authorization: `Bearer ${apiKey}` },
-    });
+    const res = await fetch(url);
 
     if (!res.ok) {
-      console.warn(`⚠️  Status check ${attempt}/${maxAttempts} falhou: ${res.status}`);
+      console.warn(`⚠️  Poll ${attempt}/${maxAttempts} falhou: ${res.status}`);
       continue;
     }
 
     const data = await res.json();
-    const status = data.status?.toLowerCase();
+    console.log(`   [${attempt}/${maxAttempts}] done: ${data.done || false}`);
 
-    console.log(`   [${attempt}/${maxAttempts}] Status: ${status}`);
-
-    if (status === "completed" || status === "succeeded" || status === "success") {
-      const videoUrl = data.video_url || data.output?.video_url || data.result?.url;
-      if (!videoUrl) throw new Error(`Vídeo concluído mas URL não encontrada: ${JSON.stringify(data)}`);
-      return videoUrl;
+    if (data.error) {
+      throw new Error(`Veo falhou: ${JSON.stringify(data.error)}`);
     }
 
-    if (status === "failed" || status === "error") {
-      throw new Error(`Geração de vídeo falhou: ${data.error || data.message || "erro desconhecido"}`);
-    }
+    if (data.done) {
+      // Veo retorna URI de download (não base64)
+      const samples = data.response?.generateVideoResponse?.generatedSamples || [];
+      const videoUri = samples[0]?.video?.uri;
 
-    // status: pending, processing, running — continua aguardando
+      if (!videoUri) {
+        throw new Error(`Vídeo concluído mas URI não encontrada: ${JSON.stringify(data.response).substring(0, 300)}`);
+      }
+
+      return { type: "uri", uri: videoUri, apiKey };
+    }
   }
 
-  throw new Error(`Timeout: vídeo não gerado após ${maxAttempts * intervalMs / 1000}s`);
+  throw new Error(`Timeout: vídeo não gerado após ${(maxAttempts * intervalMs) / 1000}s`);
 }
 
-async function downloadFile(url, filepath) {
-  const res = await fetch(url);
-  if (!res.ok) throw new Error(`Download falhou: ${res.status}`);
+async function downloadVideoFromUri(uri, apiKey, filepath) {
+  // A URI do Veo já inclui o endpoint — adicionar apenas a API key
+  const downloadUrl = uri.includes("?") ? `${uri}&key=${apiKey}` : `${uri}?key=${apiKey}`;
+
+  const res = await fetch(downloadUrl);
+  if (!res.ok) throw new Error(`Download do vídeo falhou: ${res.status} ${await res.text()}`);
 
   const buffer = await res.arrayBuffer();
   fs.writeFileSync(filepath, Buffer.from(buffer));
 }
 
 function enrichVideoPrompt(prompt) {
-  return `
-${prompt}
-
-Visual style: cinematic, dynamic camera movement, professional quality.
-Setting: modern Brazilian private school environment.
-Mood: energetic, inspiring, authentic student engagement.
-Color grading: dark tones with vibrant accent colors (red and amber highlights).
-Avoid: text overlays (added in post), logos, generic stock footage aesthetic.
-Quality: 4K, smooth motion, professional grade.
-`.trim();
+  return `${prompt}. Visual style: cinematic, dynamic camera movement, professional quality. Setting: modern Brazilian private school. Mood: energetic, inspiring, authentic student engagement. Color palette: dark tones with vibrant red and amber accents. No text overlays, no logos. 4K quality.`;
 }
 
 function delay(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
-}
-
-/**
- * Alternativa: Gera vídeo a partir de uma imagem (image-to-video)
- * Útil quando já temos uma imagem gerada pelo Imagen 3
- */
-export async function generateVideoFromImage(imageUrl, prompt, outputDir, filename, options = {}) {
-  const apiKey = process.env.KIE_AI_API_KEY;
-  if (!apiKey) throw new Error("KIE_AI_API_KEY não configurada no .env");
-
-  console.log(`🎬 Gerando vídeo a partir de imagem (image-to-video)...`);
-
-  const body = {
-    image_url: imageUrl,
-    prompt: enrichVideoPrompt(prompt),
-    duration: options.duration || 6,
-    aspect_ratio: options.aspectRatio || "9:16",
-  };
-
-  const res = await fetch(`${KIE_API_BASE}/v1/video/image-to-video`, {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${apiKey}`,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify(body),
-  });
-
-  if (!res.ok) {
-    const err = await res.text();
-    throw new Error(`Kie.ai image-to-video erro ${res.status}: ${err}`);
-  }
-
-  const data = await res.json();
-  const jobId = data.job_id || data.task_id || data.id;
-
-  const videoUrl = await pollVideoStatus(apiKey, jobId);
-
-  fs.mkdirSync(outputDir, { recursive: true });
-  const filepath = path.join(outputDir, `${filename}.mp4`);
-  await downloadFile(videoUrl, filepath);
-
-  return { filepath, filename: `${filename}.mp4`, jobId, videoUrl };
 }

@@ -5,8 +5,8 @@
 
 import { BRAND, CONTENT_PILLARS, VISUAL_GUIDELINES, HASHTAGS } from "../config/gamefik.js";
 
-const GEMINI_API_URL =
-  "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent";
+const GEMINI_MODEL = process.env.GEMINI_MODEL || "gemini-2.5-flash";
+const GEMINI_API_URL = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`;
 
 async function callGemini(prompt, systemContext = "") {
   const apiKey = process.env.GOOGLE_AI_STUDIO_KEY;
@@ -25,7 +25,7 @@ async function callGemini(prompt, systemContext = "") {
     generationConfig: {
       temperature: 0.85,
       topP: 0.95,
-      maxOutputTokens: 2048,
+      maxOutputTokens: 8192,
     },
   };
 

@@ -1,10 +1,12 @@
 {
-  "name": "gamefik-content-engine",
-  "version": "1.0.0",
-  "description": "Motor de conteúdo automatizado para redes sociais da Gamefik",
+  "name": "gamefik-social-engine",
+  "version": "2.0.0",
+  "description": "Microserviço 24/7 de conteúdo para redes sociais da Gamefik",
   "type": "module",
-  "main": "orchestrator.js",
+  "main": "server.js",
   "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js",
     "dry-run": "node orchestrator.js dry-run",
     "strategy": "node orchestrator.js strategy",
     "generate": "node orchestrator.js generate",
@@ -13,9 +15,14 @@
     "report": "node orchestrator.js report"
   },
   "dependencies": {
-    "dotenv": "^16.4.5"
+    "@anthropic-ai/sdk": "^0.78.0",
+    "@google/generative-ai": "^0.24.1",
+    "dotenv": "^16.4.5",
+    "googleapis": "^171.4.0",
+    "node-cron": "^3.0.3",
+    "undici": "^7.22.0"
   },
   "engines": {
-    "node": ">=18.0.0"
+    "node": ">=20.0.0"
   }
 }

@@ -7,15 +7,15 @@ import fs from "fs";
 import path from "path";
 import { VISUAL_GUIDELINES } from "../config/gamefik.js";
 
-const IMAGEN_API_URL =
-  "https://generativelanguage.googleapis.com/v1beta/models/imagen-3.0-generate-001:predict";
+const IMAGEN_MODEL = process.env.IMAGEN_MODEL || "imagen-4.0-generate-001";
+const IMAGEN_API_URL = `https://generativelanguage.googleapis.com/v1beta/models/${IMAGEN_MODEL}:predict`;
 
 // Aspect ratios por tipo de conteúdo
 export const ASPECT_RATIOS = {
   instagram_feed: "1:1",
   instagram_story: "9:16",
   instagram_reels: "9:16",
-  linkedin_post: "1.91:1",
+  linkedin_post: "16:9",
   carousel_slide: "1:1",
 };
 
@@ -32,6 +32,8 @@ export async function generateImage(prompt, outputDir, filename, options = {}) {
 
   const aspectRatio = options.aspectRatio || ASPECT_RATIOS.instagram_feed;
   const numberOfImages = options.numberOfImages || 1;
+  const maxRetries = 3;
+  const retryDelay = 8000; // 8s entre tentativas
 
   // Enriquecer prompt com diretrizes visuais da Gamefik
   const enrichedPrompt = enrichPromptWithBrandGuidelines(prompt, options.postType);
@@ -41,35 +43,47 @@ export async function generateImage(prompt, outputDir, filename, options = {}) {
   console.log(`   Prompt: ${enrichedPrompt.substring(0, 100)}...`);
 
   const body = {
-    instances: [
-      {
-        prompt: enrichedPrompt,
-      },
-    ],
+    instances: [{ prompt: enrichedPrompt }],
     parameters: {
       sampleCount: numberOfImages,
       aspectRatio: aspectRatio,
-      safetyFilterLevel: "block_some",
-      personGeneration: "allow_adult",
     },
   };
 
-  const res = await fetch(`${IMAGEN_API_URL}?key=${apiKey}`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-  });
+  let res, rawText;
 
-  if (!res.ok) {
-    const err = await res.text();
-    throw new Error(`Imagen 3 API erro ${res.status}: ${err}`);
+  for (let attempt = 1; attempt <= maxRetries; attempt++) {
+    res = await fetch(`${IMAGEN_API_URL}?key=${apiKey}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+
+    rawText = await res.text();
+    console.log(`📦 Imagen API status: ${res.status} (tentativa ${attempt}/${maxRetries})`);
+
+    if (res.ok) break; // sucesso
+
+    const isRetryable = res.status === 503 || res.status === 429 || res.status === 500;
+    if (isRetryable && attempt < maxRetries) {
+      console.warn(`⚠️  Erro ${res.status} transitório. Aguardando ${retryDelay / 1000}s antes de tentar novamente...`);
+      await delay(retryDelay);
+    } else {
+      console.log(`📦 Imagen API resposta: ${rawText.substring(0, 600)}`);
+      throw new Error(`Imagen API erro ${res.status}: ${rawText}`);
+    }
   }
 
-  const data = await res.json();
+  if (!res.ok) {
+    throw new Error(`Imagen API erro ${res.status} após ${maxRetries} tentativas: ${rawText}`);
+  }
+
+  const data = JSON.parse(rawText || "{}");
+
   const predictions = data.predictions || [];
 
   if (predictions.length === 0) {
-    throw new Error("Imagen 3 não retornou imagens");
+    throw new Error(`Imagen API retornou predictions vazio. Resposta: ${JSON.stringify(data).substring(0, 300)}`);
   }
 
   // Garantir que o diretório existe

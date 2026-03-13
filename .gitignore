@@ -1,0 +1,30 @@
+# Secrets — NUNCA commitar
+.env
+.secrets/
+*.key
+*.pem
+*.p12
+
+# Logs e outputs gerados
+logs/
+output/
+*.log
+
+# Node
+node_modules/
+package-lock.json
+
+# OS
+.DS_Store
+
+# Claude (workspace interno)
+.claude/
+.telegram_offset
+
+# Arquivos de teste pontual
+test_*.mjs
+test_logo_output.*
+
+# Scripts de instalação local
+install_launchd.sh
+run_agent1.sh
