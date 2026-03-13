@@ -355,7 +355,7 @@ async function run() {
     // 5. Atualizar Sheets com status PUBLICADO
     const postLink = `https://instagram.com/p/${postId}`;
     await sheets.update(sheets.SHEETS.CARROSSEIS, carrossel.id, {
-      status:       'PUBLCADO',
+      status:       'PUBLICADO',
       publicado_em: new Date().toISOString().replace('T', ' ').slice(0, 19),
       post_id:      postId,
       post_link:    postLink,
