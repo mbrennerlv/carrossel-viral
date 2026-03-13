@@ -1,0 +1,1328 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Gamefik — CarrosselViral Control</title>
+  <style>
+    :root {
+      --bg:        #0d0f14;
+      --surface:   #161921;
+      --surface2:  #1e2230;
+      --border:    #2a2f3e;
+      --purple:    #7c5cbf;
+      --purple-l:  #9b7de0;
+      --green:     #3ecf8e;
+      --green-d:   #27a870;
+      --yellow:    #f5c542;
+      --red:       #e05252;
+      --text:      #e8eaf0;
+      --text-muted:#7a8099;
+      --radius:    10px;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* ── Login Screen ─────────────────────────────── */
+    #login-screen {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      background: var(--bg);
+    }
+    .login-box {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 48px 40px;
+      width: 380px;
+      text-align: center;
+    }
+    .login-box .logo { font-size: 36px; margin-bottom: 8px; }
+    .login-box h1 { font-size: 20px; color: var(--text); margin-bottom: 4px; }
+    .login-box p { color: var(--text-muted); font-size: 13px; margin-bottom: 28px; }
+    .login-box input {
+      width: 100%;
+      padding: 12px 16px;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      color: var(--text);
+      font-size: 15px;
+      margin-bottom: 12px;
+      outline: none;
+    }
+    .login-box input:focus { border-color: var(--purple); }
+    .login-box button {
+      width: 100%;
+      padding: 12px;
+      background: var(--purple);
+      border: none;
+      border-radius: var(--radius);
+      color: #fff;
+      font-size: 15px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background .2s;
+    }
+    .login-box button:hover { background: var(--purple-l); }
+    #login-error { color: var(--red); font-size: 13px; margin-top: 10px; }
+
+    /* ── App Layout ───────────────────────────────── */
+    #app { display: none; flex-direction: column; min-height: 100vh; }
+
+    /* ── Top Bar ──────────────────────────────────── */
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 28px;
+      height: 58px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      position: sticky;
+      top: 0;
+      z-index: 100;
+    }
+    .topbar-left { display: flex; align-items: center; gap: 12px; }
+    .topbar-logo { font-size: 22px; font-weight: 800; color: var(--text); }
+    .topbar-logo span { color: var(--purple-l); }
+    .status-dot {
+      width: 9px; height: 9px;
+      border-radius: 50%;
+      background: var(--green);
+      box-shadow: 0 0 8px var(--green);
+      animation: pulse 2s infinite;
+    }
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.4; }
+    }
+    .topbar-right { display: flex; align-items: center; gap: 16px; }
+    .uptime-badge {
+      font-size: 12px;
+      color: var(--text-muted);
+      background: var(--surface2);
+      padding: 4px 10px;
+      border-radius: 20px;
+      border: 1px solid var(--border);
+    }
+
+    /* ── Nav Tabs ─────────────────────────────────── */
+    .nav-tabs {
+      display: flex;
+      gap: 2px;
+      padding: 12px 28px 0;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+    }
+    .nav-tab {
+      padding: 8px 20px;
+      border-radius: var(--radius) var(--radius) 0 0;
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--text-muted);
+      cursor: pointer;
+      border: 1px solid transparent;
+      border-bottom: none;
+      transition: all .15s;
+      position: relative;
+    }
+    .nav-tab:hover { color: var(--text); background: var(--surface2); }
+    .nav-tab.active {
+      color: var(--text);
+      background: var(--bg);
+      border-color: var(--border);
+      border-bottom-color: var(--bg);
+    }
+    .nav-tab .badge {
+      display: inline-block;
+      background: var(--red);
+      color: #fff;
+      border-radius: 10px;
+      font-size: 10px;
+      font-weight: 700;
+      padding: 1px 6px;
+      margin-left: 6px;
+    }
+
+    /* ── Main Content ─────────────────────────────── */
+    .main { flex: 1; padding: 24px 28px; max-width: 1300px; margin: 0 auto; width: 100%; }
+
+    .tab-content { display: none; }
+    .tab-content.active { display: block; }
+
+    /* ── Cards Grid ───────────────────────────────── */
+    .cards-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 16px;
+      margin-bottom: 28px;
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px;
+    }
+    .card-title {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: .8px;
+      margin-bottom: 8px;
+    }
+    .card-value {
+      font-size: 28px;
+      font-weight: 700;
+      color: var(--text);
+    }
+    .card-sub { font-size: 12px; color: var(--text-muted); margin-top: 4px; }
+    .card-icon { font-size: 22px; float: right; margin-top: -32px; opacity: .6; }
+
+    /* ── Section Headers ──────────────────────────── */
+    .section-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 16px;
+    }
+    .section-title { font-size: 15px; font-weight: 600; color: var(--text); }
+    .section-sub { font-size: 12px; color: var(--text-muted); margin-top: 2px; }
+
+    /* ── Buttons ──────────────────────────────────── */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 7px 16px;
+      border-radius: 7px;
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      border: none;
+      transition: all .15s;
+    }
+    .btn-primary  { background: var(--purple); color: #fff; }
+    .btn-primary:hover { background: var(--purple-l); }
+    .btn-success  { background: var(--green-d); color: #fff; }
+    .btn-success:hover { background: var(--green); }
+    .btn-danger   { background: var(--red); color: #fff; }
+    .btn-danger:hover  { opacity: .85; }
+    .btn-ghost    { background: transparent; color: var(--text-muted); border: 1px solid var(--border); }
+    .btn-ghost:hover   { color: var(--text); border-color: var(--text-muted); }
+    .btn:disabled { opacity: .45; cursor: not-allowed; }
+    .btn-sm { padding: 5px 12px; font-size: 12px; }
+
+    /* ── Agents Grid ──────────────────────────────── */
+    .agents-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 16px;
+    }
+    .agent-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px;
+      position: relative;
+      overflow: hidden;
+    }
+    .agent-card::before {
+      content: '';
+      position: absolute;
+      top: 0; left: 0; right: 0;
+      height: 3px;
+    }
+    .agent-card.a1::before { background: var(--purple); }
+    .agent-card.a2::before { background: var(--yellow); }
+    .agent-card.a3::before { background: var(--green); }
+    .agent-card.a4::before { background: #4da6ff; }
+
+    .agent-num {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      color: var(--text-muted);
+      margin-bottom: 4px;
+    }
+    .agent-name { font-size: 16px; font-weight: 700; margin-bottom: 4px; }
+    .agent-desc { font-size: 12px; color: var(--text-muted); margin-bottom: 16px; }
+    .agent-meta {
+      display: flex;
+      gap: 12px;
+      margin-bottom: 16px;
+      font-size: 12px;
+    }
+    .agent-meta-item { color: var(--text-muted); }
+    .agent-meta-item strong { color: var(--text); }
+    .agent-actions { display: flex; gap: 8px; align-items: center; }
+    .agent-last-run {
+      font-size: 11px;
+      color: var(--text-muted);
+      margin-top: 10px;
+    }
+    .running-indicator {
+      display: none;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      color: var(--yellow);
+    }
+    .running-indicator .spinner {
+      width: 12px; height: 12px;
+      border: 2px solid var(--yellow);
+      border-top-color: transparent;
+      border-radius: 50%;
+      animation: spin .8s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ── Carousel Cards ───────────────────────────── */
+    .carousel-filters {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 20px;
+      flex-wrap: wrap;
+    }
+    .filter-btn {
+      padding: 5px 14px;
+      border-radius: 20px;
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+      border: 1px solid var(--border);
+      background: var(--surface2);
+      color: var(--text-muted);
+      transition: all .15s;
+    }
+    .filter-btn.active, .filter-btn:hover {
+      background: var(--purple);
+      color: #fff;
+      border-color: var(--purple);
+    }
+
+    .carousel-list { display: flex; flex-direction: column; gap: 12px; }
+    .carousel-item {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px 20px;
+      display: flex;
+      align-items: flex-start;
+      gap: 16px;
+    }
+    .carousel-item:hover { border-color: var(--purple); }
+    .carousel-body { flex: 1; min-width: 0; }
+    .carousel-id { font-size: 10px; color: var(--text-muted); font-family: monospace; margin-bottom: 4px; }
+    .carousel-tema { font-size: 15px; font-weight: 600; margin-bottom: 4px; }
+    .carousel-hook { font-size: 13px; color: var(--text-muted); margin-bottom: 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .carousel-meta { display: flex; gap: 12px; font-size: 12px; color: var(--text-muted); }
+    .status-pill {
+      display: inline-block;
+      padding: 2px 10px;
+      border-radius: 20px;
+      font-size: 11px;
+      font-weight: 600;
+    }
+    .status-pendente  { background: rgba(245,197,66,.15); color: var(--yellow); }
+    .status-aprovado  { background: rgba(62,207,142,.15); color: var(--green); }
+    .status-rejeitado { background: rgba(224,82,82,.15); color: var(--red); }
+    .carousel-actions { display: flex; gap: 8px; align-items: center; flex-shrink: 0; }
+
+    /* ── Logs ─────────────────────────────────────── */
+    .logs-toolbar {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+    .logs-box {
+      background: #0a0b0f;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+      font-family: 'SF Mono', 'Fira Code', monospace;
+      font-size: 12px;
+      line-height: 1.6;
+      height: 520px;
+      overflow-y: auto;
+      color: #c8d0e0;
+    }
+    .log-line { display: block; padding: 1px 0; white-space: pre-wrap; word-break: break-all; }
+    .log-line.info  { color: #c8d0e0; }
+    .log-line.error { color: #ff7070; }
+    .log-line.warn  { color: var(--yellow); }
+    .log-line.success { color: var(--green); }
+
+    /* ── Crons Editor ─────────────────────────────── */
+    .crons-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 16px;
+      margin-bottom: 20px;
+    }
+    .cron-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px;
+    }
+    .cron-card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 14px;
+    }
+    .cron-card-title { font-size: 14px; font-weight: 600; }
+    .toggle-switch {
+      position: relative;
+      width: 40px; height: 22px;
+      display: inline-block;
+    }
+    .toggle-switch input { opacity: 0; width: 0; height: 0; }
+    .toggle-slider {
+      position: absolute; inset: 0;
+      background: var(--border);
+      border-radius: 22px;
+      cursor: pointer;
+      transition: .3s;
+    }
+    .toggle-slider::before {
+      content: '';
+      position: absolute;
+      height: 16px; width: 16px;
+      left: 3px; bottom: 3px;
+      background: var(--text-muted);
+      border-radius: 50%;
+      transition: .3s;
+    }
+    .toggle-switch input:checked + .toggle-slider { background: var(--green-d); }
+    .toggle-switch input:checked + .toggle-slider::before {
+      transform: translateX(18px);
+      background: #fff;
+    }
+    .cron-input {
+      width: 100%;
+      padding: 10px 12px;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      color: var(--text);
+      font-size: 14px;
+      font-family: monospace;
+      margin-bottom: 8px;
+      outline: none;
+    }
+    .cron-input:focus { border-color: var(--purple); }
+    .cron-hint { font-size: 11px; color: var(--text-muted); }
+
+    /* ── Cron UI amigável ─────────────────────────────── */
+    .cron-type-select {
+      width: 100%;
+      padding: 10px 12px;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      color: var(--text);
+      font-size: 13px;
+      margin-bottom: 10px;
+      outline: none;
+      cursor: pointer;
+    }
+    .cron-type-select:focus { border-color: var(--purple); }
+    .cron-row {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      margin-bottom: 10px;
+    }
+    .cron-row label {
+      font-size: 12px;
+      color: var(--text-muted);
+      white-space: nowrap;
+    }
+    .cron-time-input {
+      padding: 8px 10px;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      color: var(--text);
+      font-size: 14px;
+      outline: none;
+      flex: 1;
+    }
+    .cron-time-input:focus { border-color: var(--purple); }
+    .cron-interval-select {
+      padding: 8px 10px;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      color: var(--text);
+      font-size: 13px;
+      outline: none;
+      flex: 1;
+      cursor: pointer;
+    }
+    .cron-interval-select:focus { border-color: var(--purple); }
+    .cron-preview-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 4px 12px;
+      font-size: 12px;
+      color: var(--green);
+      margin-top: 4px;
+    }
+    .cron-expr {
+      font-size: 10px;
+      color: var(--text-muted);
+      font-family: monospace;
+      margin-top: 6px;
+    }
+    .cron-days-grid {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      margin-bottom: 10px;
+    }
+    .day-btn {
+      padding: 5px 10px;
+      border-radius: 6px;
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+      border: 1px solid var(--border);
+      background: var(--surface2);
+      color: var(--text-muted);
+      transition: all .15s;
+    }
+    .day-btn.active {
+      background: var(--purple);
+      color: #fff;
+      border-color: var(--purple);
+    }
+
+    /* ── Toast ────────────────────────────────────── */
+    #toast {
+      position: fixed;
+      bottom: 28px; right: 28px;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 12px 20px;
+      font-size: 13px;
+      display: none;
+      z-index: 999;
+      max-width: 320px;
+      box-shadow: 0 8px 32px rgba(0,0,0,.5);
+    }
+    #toast.success { border-left: 3px solid var(--green); }
+    #toast.error   { border-left: 3px solid var(--red); }
+
+    /* ── Empty State ──────────────────────────────── */
+    .empty-state {
+      text-align: center;
+      padding: 60px 20px;
+      color: var(--text-muted);
+    }
+    .empty-state .icon { font-size: 48px; margin-bottom: 12px; }
+    .empty-state p { font-size: 14px; }
+
+    /* ── Loading ──────────────────────────────────── */
+    .loading {
+      text-align: center;
+      padding: 40px;
+      color: var(--text-muted);
+      font-size: 14px;
+    }
+
+    /* ── Refresh btn spin ─────────────────────────── */
+    .refreshing { animation: spin .6s linear infinite; display: inline-block; }
+  </style>
+</head>
+<body>
+
+<!-- LOGIN -->
+<div id="login-screen">
+  <div class="login-box">
+    <div class="logo">🎮</div>
+    <h1>CarrosselViral Control</h1>
+    <p>Gamefik Social Engine — Painel de Controle</p>
+    <input type="password" id="token-input" placeholder="Token de acesso" autocomplete="current-password" />
+    <button onclick="doLogin()">Entrar</button>
+    <div id="login-error"></div>
+  </div>
+</div>
+
+<!-- APP -->
+<div id="app">
+  <!-- Top Bar -->
+  <div class="topbar">
+    <div class="topbar-left">
+      <div class="topbar-logo">🎮 Gamefik <span>CarrosselViral</span></div>
+      <div class="status-dot" id="status-dot" title="Sistema online"></div>
+    </div>
+    <div class="topbar-right">
+      <span class="uptime-badge" id="uptime-badge">uptime: --</span>
+      <span style="font-size:12px;color:var(--text-muted)">Sao Paulo · BRT</span>
+    </div>
+  </div>
+
+  <!-- Nav Tabs -->
+  <div class="nav-tabs">
+    <div class="nav-tab active" onclick="switchTab('overview')">Visão Geral</div>
+    <div class="nav-tab" onclick="switchTab('agents')">Agentes</div>
+    <div class="nav-tab" onclick="switchTab('carousels')">Aprovações <span class="badge" id="pending-badge" style="display:none">0</span></div>
+    <div class="nav-tab" onclick="switchTab('crons')">Crons</div>
+    <div class="nav-tab" onclick="switchTab('logs')">Logs</div>
+  </div>
+
+  <!-- Main -->
+  <div class="main">
+
+    <!-- ── OVERVIEW ────────────────────────────── -->
+    <div id="tab-overview" class="tab-content active">
+      <div class="cards-grid" id="overview-cards">
+        <div class="card">
+          <div class="card-title">Status do Sistema</div>
+          <div class="card-value" id="card-status">...</div>
+          <div class="card-sub" id="card-sub-status">verificando...</div>
+        </div>
+        <div class="card">
+          <div class="card-title">Uptime</div>
+          <div class="card-value" id="card-uptime">--</div>
+          <div class="card-sub">desde o último deploy</div>
+        </div>
+        <div class="card">
+          <div class="card-title">Aprovações Pendentes</div>
+          <div class="card-value" id="card-pending" style="color:var(--yellow)">--</div>
+          <div class="card-sub">carrosseis aguardando revisão</div>
+        </div>
+        <div class="card">
+          <div class="card-title">Aprovados Hoje</div>
+          <div class="card-value" id="card-approved" style="color:var(--green)">--</div>
+          <div class="card-sub">prontos para publicar</div>
+        </div>
+      </div>
+
+      <!-- API Keys status -->
+      <div class="section-header">
+        <div>
+          <div class="section-title">Configuração de API Keys</div>
+          <div class="section-sub">Status de todas as integrações</div>
+        </div>
+      </div>
+      <div class="card" id="env-status-card">
+        <div class="loading">Verificando...</div>
+      </div>
+
+      <!-- Quick Actions -->
+      <div class="section-header" style="margin-top:28px">
+        <div><div class="section-title">Ações Rápidas</div></div>
+      </div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap">
+        <button class="btn btn-primary" onclick="runAgent('agent1')">▶ Rodar Pesquisa (Agent 1)</button>
+        <button class="btn btn-ghost" onclick="runAgent('agent2')">▶ Verificar Aprovações (Agent 2)</button>
+        <button class="btn btn-ghost" onclick="switchTab('carousels')">📋 Ver Pendentes</button>
+        <button class="btn btn-ghost" onclick="switchTab('logs')">📄 Ver Logs</button>
+      </div>
+    </div>
+
+    <!-- ── AGENTS ───────────────────────────────── -->
+    <div id="tab-agents" class="tab-content">
+      <div class="section-header">
+        <div>
+          <div class="section-title">Pipeline de 4 Agentes</div>
+          <div class="section-sub">Clique em ▶ Rodar para executar manualmente qualquer agente</div>
+        </div>
+        <button class="btn btn-ghost btn-sm" onclick="loadAgentStatus()">↻ Atualizar</button>
+      </div>
+      <div class="agents-grid">
+        <!-- Agent 1 -->
+        <div class="agent-card a1">
+          <div class="agent-num">Agent 01</div>
+          <div class="agent-name">🔍 Pesquisa & Roteiro</div>
+          <div class="agent-desc">Pesquisa tendências e gera o roteiro completo do carrossel com Claude.</div>
+          <div class="agent-meta">
+            <div class="agent-meta-item"><strong>Horário</strong><br>08:00 diário</div>
+            <div class="agent-meta-item"><strong>Duração</strong><br>~3 min</div>
+          </div>
+          <div class="agent-actions">
+            <button class="btn btn-primary btn-sm" onclick="runAgent('agent1', this)">▶ Rodar</button>
+            <div class="running-indicator" id="run-agent1">
+              <div class="spinner"></div> executando...
+            </div>
+          </div>
+          <div class="agent-last-run" id="last-agent1">Último run: —</div>
+        </div>
+        <!-- Agent 2 -->
+        <div class="agent-card a2">
+          <div class="agent-num">Agent 02</div>
+          <div class="agent-name">✅ Aprovações & Métricas</div>
+          <div class="agent-desc">Verifica carrosseis pendentes, envia alertas no Telegram e atualiza métricas.</div>
+          <div class="agent-meta">
+            <div class="agent-meta-item"><strong>Horário</strong><br>A cada 30 min</div>
+            <div class="agent-meta-item"><strong>Duração</strong><br>~4 min</div>
+          </div>
+          <div class="agent-actions">
+            <button class="btn btn-primary btn-sm" onclick="runAgent('agent2', this)">▶ Rodar</button>
+            <div class="running-indicator" id="run-agent2">
+              <div class="spinner"></div> executando...
+            </div>
+          </div>
+          <div class="agent-last-run" id="last-agent2">Último run: —</div>
+        </div>
+        <!-- Agent 3 -->
+        <div class="agent-card a3">
+          <div class="agent-num">Agent 03</div>
+          <div class="agent-name">🎨 Produção de Imagens</div>
+          <div class="agent-desc">Gera imagens com Gemini para os carrosseis aprovados. Claude como diretor criativo.</div>
+          <div class="agent-meta">
+            <div class="agent-meta-item"><strong>Horário</strong><br>11:00 diário</div>
+            <div class="agent-meta-item"><strong>Duração</strong><br>~10 min</div>
+          </div>
+          <div class="agent-actions">
+            <button class="btn btn-primary btn-sm" onclick="runAgent('agent3', this)">▶ Rodar</button>
+            <div class="running-indicator" id="run-agent3">
+              <div class="spinner"></div> executando...
+            </div>
+          </div>
+          <div class="agent-last-run" id="last-agent3">Último run: —</div>
+        </div>
+        <!-- Agent 4 -->
+        <div class="agent-card a4">
+          <div class="agent-num">Agent 04</div>
+          <div class="agent-name">📲 Publicação Instagram</div>
+          <div class="agent-desc">Publica os carrosseis prontos no Instagram via Meta Graph API.</div>
+          <div class="agent-meta">
+            <div class="agent-meta-item"><strong>Horário</strong><br>11:15 diário</div>
+            <div class="agent-meta-item"><strong>Duração</strong><br>~2 min</div>
+          </div>
+          <div class="agent-actions">
+            <button class="btn btn-primary btn-sm" onclick="runAgent('agent4', this)">▶ Rodar</button>
+            <div class="running-indicator" id="run-agent4">
+              <div class="spinner"></div> executando...
+            </div>
+          </div>
+          <div class="agent-last-run" id="last-agent4">Último run: —</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── CAROUSELS ─────────────────────────────── -->
+    <div id="tab-carousels" class="tab-content">
+      <div class="section-header">
+        <div>
+          <div class="section-title">Carrosseis</div>
+          <div class="section-sub">Aprove ou rejeite diretamente — atualiza a planilha automaticamente</div>
+        </div>
+        <button class="btn btn-ghost btn-sm" onclick="loadCarousels()">↻ Atualizar</button>
+      </div>
+      <div class="carousel-filters">
+        <button class="filter-btn active" onclick="filterCarousels('pendente', this)">🟡 Pendentes</button>
+        <button class="filter-btn" onclick="filterCarousels('aprovado', this)">🟢 Aprovados</button>
+        <button class="filter-btn" onclick="filterCarousels('rejeitado', this)">🔴 Rejeitados</button>
+        <button class="filter-btn" onclick="filterCarousels('', this)">Todos</button>
+      </div>
+      <div id="carousel-list" class="carousel-list">
+        <div class="loading">Carregando carrosseis...</div>
+      </div>
+    </div>
+
+    <!-- ── CRONS ─────────────────────────────────── -->
+    <div id="tab-crons" class="tab-content">
+      <div class="section-header">
+        <div>
+          <div class="section-title">Configuração de Crons</div>
+          <div class="section-sub">Edite os horários e ative/desative cada agente. Use expressão cron padrão.</div>
+        </div>
+      </div>
+      <div class="crons-grid" id="crons-grid">
+        <div class="loading">Carregando configuração...</div>
+      </div>
+      <button class="btn btn-success" onclick="saveCrons()">💾 Salvar e Ativar</button>
+    </div>
+
+    <!-- ── LOGS ───────────────────────────────────── -->
+    <div id="tab-logs" class="tab-content">
+      <div class="section-header">
+        <div>
+          <div class="section-title">Logs do Sistema</div>
+          <div class="section-sub" id="log-count">Carregando...</div>
+        </div>
+        <div style="display:flex;gap:8px">
+          <select id="log-lines" class="cron-input" style="width:auto;margin:0;padding:6px 10px">
+            <option value="50">Últimas 50</option>
+            <option value="100" selected>Últimas 100</option>
+            <option value="250">Últimas 250</option>
+            <option value="500">Últimas 500</option>
+          </select>
+          <button class="btn btn-ghost btn-sm" onclick="loadLogs()" id="refresh-logs-btn">↻ Atualizar</button>
+          <button class="btn btn-ghost btn-sm" id="auto-refresh-btn" onclick="toggleAutoRefresh()">▶ Auto</button>
+        </div>
+      </div>
+      <div class="logs-box" id="logs-box">
+        <span class="log-line">Aguardando logs...</span>
+      </div>
+    </div>
+
+  </div><!-- /main -->
+</div><!-- /app -->
+
+<div id="toast"></div>
+
+<script>
+  // ── Config ─────────────────────────────────────────────────
+  const API = ''; // same-origin
+  let authToken = localStorage.getItem('gf_token') || '';
+  let currentFilter = 'pendente';
+  let allCarousels = [];
+  let cronData = {};
+  let autoRefreshInterval = null;
+
+  // ── Init ────────────────────────────────────────────────────
+  window.onload = () => {
+    if (authToken) tryAutoLogin();
+    document.getElementById('token-input').addEventListener('keydown', e => {
+      if (e.key === 'Enter') doLogin();
+    });
+  };
+
+  async function tryAutoLogin() {
+    try {
+      const r = await apiFetch('/api/health');
+      if (r.status === 'ok') showApp();
+    } catch { authToken = ''; }
+  }
+
+  async function doLogin() {
+    const token = document.getElementById('token-input').value.trim();
+    if (!token) return;
+    try {
+      const r = await fetch(`${API}/api/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ token })
+      });
+      if (r.ok) {
+        authToken = token;
+        localStorage.setItem('gf_token', token);
+        showApp();
+      } else {
+        document.getElementById('login-error').textContent = 'Token inválido';
+      }
+    } catch (e) {
+      document.getElementById('login-error').textContent = 'Erro de conexão com o servidor';
+    }
+  }
+
+  function showApp() {
+    document.getElementById('login-screen').style.display = 'none';
+    document.getElementById('app').style.display = 'flex';
+    loadOverview();
+    loadCarousels();
+    loadCrons();
+    startUptimePoll();
+  }
+
+  // ── API helper ──────────────────────────────────────────────
+  async function apiFetch(path, opts = {}) {
+    const res = await fetch(`${API}${path}`, {
+      ...opts,
+      headers: {
+        'Content-Type': 'application/json',
+        'x-dashboard-token': authToken,
+        ...(opts.headers || {})
+      },
+      body: opts.body ? JSON.stringify(opts.body) : undefined
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return res.json();
+  }
+
+  // ── Tabs ────────────────────────────────────────────────────
+  function switchTab(name) {
+    document.querySelectorAll('.nav-tab').forEach(t => t.classList.remove('active'));
+    document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
+    document.getElementById(`tab-${name}`).classList.add('active');
+    event.currentTarget.classList.add('active');
+
+    if (name === 'logs') loadLogs();
+    if (name === 'carousels') loadCarousels();
+    if (name === 'crons') loadCrons();
+    if (name === 'agents') loadAgentStatus();
+  }
+
+  // ── Overview ────────────────────────────────────────────────
+  async function loadOverview() {
+    try {
+      const [health, status] = await Promise.all([
+        apiFetch('/api/health'),
+        apiFetch('/api/status')
+      ]);
+
+      document.getElementById('card-status').textContent = '✅ Online';
+      document.getElementById('card-status').style.color = 'var(--green)';
+      document.getElementById('card-sub-status').textContent = `Porta ${health.port || 8080}`;
+      document.getElementById('card-uptime').textContent = formatUptime(health.uptime);
+
+      // Env status
+      const env = status.env || {};
+      document.getElementById('env-status-card').innerHTML = `
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px">
+          ${Object.entries(env).map(([k,v]) => `
+            <div style="display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid var(--border)">
+              <span style="font-size:13px;color:var(--text-muted)">${k}</span>
+              <span style="font-size:13px">${v}</span>
+            </div>
+          `).join('')}
+        </div>
+      `;
+    } catch (e) {
+      document.getElementById('card-status').textContent = '❌ Offline';
+      document.getElementById('card-status').style.color = 'var(--red)';
+    }
+  }
+
+  // ── Uptime poll ──────────────────────────────────────────────
+  function startUptimePoll() {
+    const update = async () => {
+      try {
+        const h = await apiFetch('/api/health');
+        const ut = formatUptime(h.uptime);
+        document.getElementById('uptime-badge').textContent = `uptime: ${ut}`;
+        document.getElementById('card-uptime').textContent = ut;
+        document.getElementById('status-dot').title = 'Sistema online';
+      } catch {
+        document.getElementById('status-dot').style.background = 'var(--red)';
+        document.getElementById('status-dot').style.boxShadow = '0 0 8px var(--red)';
+      }
+    };
+    update();
+    setInterval(update, 30000);
+  }
+
+  // ── Agents ──────────────────────────────────────────────────
+  async function loadAgentStatus() {
+    try {
+      const { jobs } = await apiFetch('/api/status');
+      if (!jobs) return;
+      Object.entries(jobs).forEach(([key, job]) => {
+        const el = document.getElementById(`last-${key}`);
+        if (el && job.lastRun) el.textContent = `Último run: ${formatDate(job.lastRun)}`;
+      });
+    } catch {}
+  }
+
+  async function runAgent(agent, btn) {
+    const indicator = document.getElementById(`run-${agent}`);
+    if (btn) { btn.disabled = true; btn.textContent = 'Iniciando...'; }
+    if (indicator) indicator.style.display = 'flex';
+
+    try {
+      await apiFetch(`/api/run/${agent}`, { method: 'POST', body: {} });
+      toast(`▶ ${agent} iniciado! Acompanhe nos logs.`, 'success');
+    } catch (e) {
+      toast(`Erro ao iniciar ${agent}: ${e.message}`, 'error');
+    } finally {
+      if (btn) {
+        setTimeout(() => {
+          btn.disabled = false;
+          btn.textContent = '▶ Rodar';
+          if (indicator) indicator.style.display = 'none';
+        }, 3000);
+      }
+    }
+  }
+
+  // ── Carousels ───────────────────────────────────────────────
+  let currentStatusFilter = 'pendente';
+
+  async function loadCarousels() {
+    document.getElementById('carousel-list').innerHTML = '<div class="loading">Carregando...</div>';
+    try {
+      const { carousels } = await apiFetch(`/api/carousels?status=${currentStatusFilter}`);
+      allCarousels = carousels || [];
+
+      // Update pending count
+      const pending = allCarousels.filter(c => c.status === 'pendente').length;
+      const badge = document.getElementById('pending-badge');
+      const card = document.getElementById('card-pending');
+      if (pending > 0) {
+        badge.style.display = 'inline';
+        badge.textContent = pending;
+      } else {
+        badge.style.display = 'none';
+      }
+      if (card) card.textContent = pending;
+
+      renderCarousels(allCarousels);
+    } catch (e) {
+      document.getElementById('carousel-list').innerHTML =
+        `<div class="empty-state"><div class="icon">⚠️</div><p>Erro: ${e.message}</p></div>`;
+    }
+  }
+
+  function filterCarousels(status, btn) {
+    currentStatusFilter = status;
+    document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    loadCarousels();
+  }
+
+  function renderCarousels(items) {
+    const list = document.getElementById('carousel-list');
+    if (!items.length) {
+      list.innerHTML = `<div class="empty-state"><div class="icon">📭</div><p>Nenhum carrossel ${currentStatusFilter || ''} encontrado.</p></div>`;
+      return;
+    }
+    list.innerHTML = items.map(c => `
+      <div class="carousel-item" id="ci-${c.id}">
+        <div class="carousel-body">
+          <div class="carousel-id">#${c.id}</div>
+          <div class="carousel-tema">${esc(c.tema)}</div>
+          ${c.hook ? `<div class="carousel-hook">💬 ${esc(c.hook)}</div>` : ''}
+          <div class="carousel-meta">
+            <span class="status-pill status-${c.status?.toLowerCase() || 'pendente'}">${c.status || 'pendente'}</span>
+            ${c.score ? `<span>⚡ Score ${c.score}</span>` : ''}
+            ${c.data ? `<span>📅 ${c.data}</span>` : ''}
+          </div>
+        </div>
+        <div class="carousel-actions">
+          ${c.status === 'pendente' || !c.status ? `
+            <button class="btn btn-success btn-sm" onclick="approveCarousel('${c.id}')">✅ Aprovar</button>
+            <button class="btn btn-danger btn-sm" onclick="rejectCarousel('${c.id}')">❌ Rejeitar</button>
+          ` : `
+            <span style="font-size:12px;color:var(--text-muted)">já processado</span>
+          `}
+        </div>
+      </div>
+    `).join('');
+  }
+
+  async function approveCarousel(id) {
+    const el = document.getElementById(`ci-${id}`);
+    if (el) el.style.opacity = '0.5';
+    try {
+      await apiFetch(`/api/carousels/${id}/approve`, { method: 'POST', body: {} });
+      toast('✅ Carrossel aprovado! Planilha atualizada.', 'success');
+      setTimeout(loadCarousels, 800);
+    } catch (e) {
+      toast(`Erro: ${e.message}`, 'error');
+      if (el) el.style.opacity = '1';
+    }
+  }
+
+  async function rejectCarousel(id) {
+    const motivo = prompt('Motivo da rejeição (opcional):') || '';
+    const el = document.getElementById(`ci-${id}`);
+    if (el) el.style.opacity = '0.5';
+    try {
+      await apiFetch(`/api/carousels/${id}/reject`, { method: 'POST', body: { motivo } });
+      toast('❌ Carrossel rejeitado. Planilha atualizada.', 'success');
+      setTimeout(loadCarousels, 800);
+    } catch (e) {
+      toast(`Erro: ${e.message}`, 'error');
+      if (el) el.style.opacity = '1';
+    }
+  }
+
+  // ── Crons ───────────────────────────────────────────────────
+
+  // Converte uma expressão cron para { type, time, interval, days }
+  function parseCronToUI(expr) {
+    const parts = (expr || '').trim().split(/\s+/);
+    if (parts.length !== 5) return { type: 'daily', time: '08:00', interval: '30', days: [1,2,3,4,5] };
+
+    const [min, hour, , , dow] = parts;
+
+    // A cada X minutos: */30 * * * *
+    if (min.startsWith('*/')) {
+      return { type: 'interval', time: '08:00', interval: min.replace('*/', ''), days: [1,2,3,4,5] };
+    }
+
+    const h = hour === '*' ? '08' : String(parseInt(hour)).padStart(2, '0');
+    const m = min  === '*' ? '00' : String(parseInt(min)).padStart(2, '0');
+    const time = `${h}:${m}`;
+
+    // Dias específicos: 0 8 * * 1-5 ou 0 8 * * 1,3,5
+    if (dow !== '*') {
+      let days = [];
+      if (dow.includes('-')) {
+        const [s, e] = dow.split('-').map(Number);
+        for (let i = s; i <= e; i++) days.push(i);
+      } else {
+        days = dow.split(',').map(Number);
+      }
+      return { type: 'weekdays', time, interval: '30', days };
+    }
+
+    return { type: 'daily', time, interval: '30', days: [1,2,3,4,5] };
+  }
+
+  // Converte UI de volta para expressão cron
+  function buildCronFromUI(key) {
+    const type = document.getElementById(`type-${key}`)?.value || 'daily';
+
+    if (type === 'interval') {
+      const interval = document.getElementById(`interval-${key}`)?.value || '30';
+      return `*/${interval} * * * *`;
+    }
+
+    const time = document.getElementById(`time-${key}`)?.value || '08:00';
+    const [h, m] = time.split(':').map(Number);
+
+    if (type === 'daily') {
+      return `${m} ${h} * * *`;
+    }
+
+    if (type === 'weekdays') {
+      // Coletar dias marcados
+      const days = [0,1,2,3,4,5,6].filter(d => {
+        return document.getElementById(`day-${key}-${d}`)?.classList.contains('active');
+      });
+      const dowStr = days.length > 0 ? days.join(',') : '1-5';
+      return `${m} ${h} * * ${dowStr}`;
+    }
+
+    return `0 ${h} * * *`;
+  }
+
+  // Descrição amigável de uma expressão cron
+  function cronPreviewText(expr) {
+    const parts = (expr || '').trim().split(/\s+/);
+    if (parts.length !== 5) return '—';
+    const [min, hour, , , dow] = parts;
+    if (min.startsWith('*/')) return `⏱ A cada ${min.replace('*/', '')} minutos`;
+    const h = hour === '*' ? '?' : String(parseInt(hour)).padStart(2,'0');
+    const m = min  === '*' ? '00' : String(parseInt(min)).padStart(2,'0');
+    const dayNames = { '*': 'todo dia', '1-5': 'dias úteis (seg–sex)', '0': 'domingo', '1': 'segunda', '2': 'terça', '3': 'quarta', '4': 'quinta', '5': 'sexta', '6': 'sábado' };
+    const dayLabel = dayNames[dow] || `dias ${dow}`;
+    return `⏰ ${dayLabel} às ${h}:${m}`;
+  }
+
+  // Atualiza o preview ao vivo quando o usuário muda algo
+  function updateCronPreview(key) {
+    const type = document.getElementById(`type-${key}`)?.value;
+
+    // Mostrar/ocultar seções
+    const rowTime     = document.getElementById(`row-time-${key}`);
+    const rowInterval = document.getElementById(`row-interval-${key}`);
+    const rowDays     = document.getElementById(`row-days-${key}`);
+
+    if (rowTime)     rowTime.style.display     = type === 'interval' ? 'none' : 'flex';
+    if (rowInterval) rowInterval.style.display = type === 'interval' ? 'flex' : 'none';
+    if (rowDays)     rowDays.style.display     = type === 'weekdays' ? 'flex' : 'none';
+
+    // Atualizar preview
+    const expr = buildCronFromUI(key);
+    const preview = document.getElementById(`preview-${key}`);
+    const exprEl  = document.getElementById(`expr-${key}`);
+    if (preview) preview.textContent = cronPreviewText(expr);
+    if (exprEl)  exprEl.textContent  = `cron: ${expr}`;
+  }
+
+  // Toggle de dia da semana
+  function toggleDay(key, day) {
+    const btn = document.getElementById(`day-${key}-${day}`);
+    if (btn) btn.classList.toggle('active');
+    updateCronPreview(key);
+  }
+
+  async function loadCrons() {
+    try {
+      const { crons } = await apiFetch('/api/crons');
+      cronData = crons;
+      const grid = document.getElementById('crons-grid');
+
+      const labels = {
+        agent1: { emoji: '🔍', name: 'Agent 1 — Pesquisa' },
+        agent2: { emoji: '✅', name: 'Agent 2 — Aprovações' },
+        agent3: { emoji: '🎨', name: 'Agent 3 — Produção' },
+        agent4: { emoji: '📲', name: 'Agent 4 — Publicação' },
+      };
+
+      const DAY_NAMES = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
+
+      grid.innerHTML = Object.entries(crons).map(([key, cfg]) => {
+        const ui = parseCronToUI(cfg.cron);
+        const expr = cfg.cron;
+
+        const daysHtml = [0,1,2,3,4,5,6].map(d => {
+          const isActive = ui.days.includes(d) ? 'active' : '';
+          return `<button class="day-btn ${isActive}" id="day-${key}-${d}" onclick="toggleDay('${key}', ${d})">${DAY_NAMES[d]}</button>`;
+        }).join('');
+
+        return `
+          <div class="cron-card">
+            <div class="cron-card-header">
+              <div class="cron-card-title">${labels[key]?.emoji} ${labels[key]?.name || key}</div>
+              <label class="toggle-switch">
+                <input type="checkbox" id="toggle-${key}" ${cfg.enabled ? 'checked' : ''} />
+                <span class="toggle-slider"></span>
+              </label>
+            </div>
+
+            <!-- Tipo de recorrência -->
+            <select class="cron-type-select" id="type-${key}" onchange="updateCronPreview('${key}')">
+              <option value="daily"    ${ui.type === 'daily'    ? 'selected' : ''}>📅 Todo dia em um horário</option>
+              <option value="weekdays" ${ui.type === 'weekdays' ? 'selected' : ''}>🗓 Dias específicos da semana</option>
+              <option value="interval" ${ui.type === 'interval' ? 'selected' : ''}>⏱ A cada X minutos</option>
+            </select>
+
+            <!-- Horário (diário ou dias específicos) -->
+            <div class="cron-row" id="row-time-${key}" style="display:${ui.type === 'interval' ? 'none' : 'flex'}">
+              <label>Horário:</label>
+              <input type="time" class="cron-time-input" id="time-${key}"
+                     value="${ui.time}" onchange="updateCronPreview('${key}')" />
+            </div>
+
+            <!-- Intervalo em minutos -->
+            <div class="cron-row" id="row-interval-${key}" style="display:${ui.type === 'interval' ? 'flex' : 'none'}">
+              <label>A cada:</label>
+              <select class="cron-interval-select" id="interval-${key}" onchange="updateCronPreview('${key}')">
+                <option value="5"  ${ui.interval === '5'  ? 'selected' : ''}>5 minutos</option>
+                <option value="10" ${ui.interval === '10' ? 'selected' : ''}>10 minutos</option>
+                <option value="15" ${ui.interval === '15' ? 'selected' : ''}>15 minutos</option>
+                <option value="30" ${ui.interval === '30' ? 'selected' : ''}>30 minutos</option>
+                <option value="60" ${ui.interval === '60' ? 'selected' : ''}>1 hora</option>
+                <option value="120" ${ui.interval === '120' ? 'selected' : ''}>2 horas</option>
+              </select>
+            </div>
+
+            <!-- Dias da semana -->
+            <div class="cron-days-grid" id="row-days-${key}" style="display:${ui.type === 'weekdays' ? 'flex' : 'none'}">
+              ${daysHtml}
+            </div>
+
+            <!-- Preview amigável -->
+            <div class="cron-preview-badge">
+              <span id="preview-${key}">${cronPreviewText(expr)}</span>
+            </div>
+            <div class="cron-expr" id="expr-${key}">cron: ${expr}</div>
+          </div>
+        `;
+      }).join('');
+
+    } catch (e) {
+      document.getElementById('crons-grid').innerHTML =
+        `<div class="card"><p style="color:var(--red)">Erro: ${e.message}</p></div>`;
+    }
+  }
+
+  async function saveCrons() {
+    const updated = {};
+    Object.keys(cronData).forEach(key => {
+      const cron = buildCronFromUI(key);
+      updated[key] = {
+        cron,
+        label: cronData[key].label,
+        enabled: document.getElementById(`toggle-${key}`)?.checked ?? true,
+      };
+    });
+    try {
+      await apiFetch('/api/crons', { method: 'PUT', body: updated });
+      cronData = updated;
+      toast('💾 Crons salvos e ativados com sucesso!', 'success');
+    } catch (e) {
+      toast(`Erro ao salvar: ${e.message}`, 'error');
+    }
+  }
+
+  // ── Logs ────────────────────────────────────────────────────
+  async function loadLogs() {
+    const btn = document.getElementById('refresh-logs-btn');
+    btn.innerHTML = '<span class="refreshing">↻</span>';
+    const lines = document.getElementById('log-lines').value;
+    try {
+      const { logs, total, message } = await apiFetch(`/api/logs?lines=${lines}`);
+      const box = document.getElementById('logs-box');
+      document.getElementById('log-count').textContent =
+        message || `Mostrando ${logs.length} de ${total} linhas`;
+
+      if (!logs.length) {
+        box.innerHTML = '<span class="log-line">Nenhum log ainda. Os logs aparecem após o primeiro run de um agente.</span>';
+        return;
+      }
+      box.innerHTML = logs.map(line => {
+        let cls = 'info';
+        if (/error|erro|❌/i.test(line)) cls = 'error';
+        else if (/warn|aviso|⚠/i.test(line)) cls = 'warn';
+        else if (/✅|sucesso|concluído|success/i.test(line)) cls = 'success';
+        return `<span class="log-line ${cls}">${esc(line)}</span>`;
+      }).join('\n');
+      box.scrollTop = box.scrollHeight;
+    } catch (e) {
+      document.getElementById('logs-box').innerHTML =
+        `<span class="log-line error">Erro ao carregar logs: ${e.message}</span>`;
+    } finally {
+      btn.innerHTML = '↻ Atualizar';
+    }
+  }
+
+  function toggleAutoRefresh() {
+    const btn = document.getElementById('auto-refresh-btn');
+    if (autoRefreshInterval) {
+      clearInterval(autoRefreshInterval);
+      autoRefreshInterval = null;
+      btn.textContent = '▶ Auto';
+      btn.style.borderColor = '';
+      btn.style.color = '';
+    } else {
+      autoRefreshInterval = setInterval(loadLogs, 5000);
+      loadLogs();
+      btn.textContent = '⏹ Auto ON';
+      btn.style.borderColor = 'var(--green)';
+      btn.style.color = 'var(--green)';
+    }
+  }
+
+  // ── Helpers ─────────────────────────────────────────────────
+  function toast(msg, type = 'success') {
+    const el = document.getElementById('toast');
+    el.textContent = msg;
+    el.className = type;
+    el.style.display = 'block';
+    setTimeout(() => { el.style.display = 'none'; }, 3500);
+  }
+
+  function formatUptime(seconds) {
+    if (!seconds) return '--';
+    const h = Math.floor(seconds / 3600);
+    const m = Math.floor((seconds % 3600) / 60);
+    const s = seconds % 60;
+    if (h > 0) return `${h}h ${m}m`;
+    if (m > 0) return `${m}m ${s}s`;
+    return `${s}s`;
+  }
+
+  function formatDate(iso) {
+    if (!iso) return '—';
+    return new Date(iso).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' });
+  }
+
+  function esc(str) {
+    return String(str || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  }
+
+  // describeCron mantido apenas para compatibilidade legada (não usado na UI de crons)
+  function describeCron(expr) { return cronPreviewText(expr); }
+</script>
+</body>
+</html>

@@ -7,72 +7,82 @@
  */
 
 import "dotenv/config";
-import http from "http";
+import express from "express";
+import cookieParser from "cookie-parser";
+import path from "path";
+import { fileURLToPath } from "url";
 import { validateEnv } from "./lib/validateEnv.js";
-import { registerCronJobs, getJobStatus } from "./scheduler/jobs.js";
+import { registerCronJobs, getJobStatus, runJob } from "./scheduler/jobs.js";
 import { log } from "./lib/logger.js";
+import apiRouter from "./routes/api.js";
 
 // Valida env vars antes de qualquer coisa — falha rápido se incompleto
 validateEnv();
 
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PORT = process.env.PORT || 3000;
 
-// ── HTTP SERVER (health check exigido por Railway/Render) ──────────────────
-
-const server = http.createServer((req, res) => {
-  const url = new URL(req.url, `http://localhost:${PORT}`);
-
-  // GET /health — liveness probe
-  if (url.pathname === "/health") {
-    res.writeHead(200, { "Content-Type": "application/json" });
-    res.end(JSON.stringify({ status: "ok", uptime: process.uptime() }));
-    return;
+// ── Buffer de logs em memória (para o dashboard) ───────────────────────────
+// Captura todo output do stdout (pino escreve aqui) e mantém as últimas 500 linhas
+const MAX_LOG_LINES = 500;
+global.LOG_BUFFER = [];
+const _origWrite = process.stdout.write.bind(process.stdout);
+process.stdout.write = (chunk, encoding, callback) => {
+  const line = (typeof chunk === "string" ? chunk : chunk.toString()).trim();
+  if (line) {
+    global.LOG_BUFFER.push(line);
+    if (global.LOG_BUFFER.length > MAX_LOG_LINES) global.LOG_BUFFER.shift();
   }
+  return _origWrite(chunk, encoding, callback);
+};
 
-  // GET /status — status dos jobs agendados
-  if (url.pathname === "/status") {
-    const status = getJobStatus();
-    res.writeHead(200, { "Content-Type": "application/json" });
-    res.end(JSON.stringify(status, null, 2));
-    return;
-  }
+const app = express();
 
-  // POST /run — disparo manual de um job (útil para testes sem aguardar o cron)
-  if (url.pathname === "/run" && req.method === "POST") {
-    let body = "";
-    req.on("data", (chunk) => (body += chunk));
-    req.on("end", async () => {
-      try {
-        const payload = JSON.parse(body || "{}");
-        const { runJob } = await import("./scheduler/jobs.js");
-        const result = await runJob(payload.job || "daily", payload);
-        res.writeHead(200, { "Content-Type": "application/json" });
-        res.end(JSON.stringify({ started: true, result }));
-      } catch (err) {
-        res.writeHead(500, { "Content-Type": "application/json" });
-        res.end(JSON.stringify({ error: err.message }));
-      }
-    });
-    return;
-  }
+// ── Middlewares ────────────────────────────────────────────────────────────
+app.use(express.json());
+app.use(cookieParser());
+app.use(express.static(path.join(__dirname, "public")));
 
-  res.writeHead(404);
-  res.end("Not found");
+// ── API Routes (dashboard) ─────────────────────────────────────────────────
+app.use("/api", apiRouter);
+
+// ── Rotas legadas (mantidas para compatibilidade) ──────────────────────────
+
+// GET /health — liveness probe
+app.get("/health", (req, res) => {
+  res.json({ status: "ok", uptime: process.uptime() });
 });
 
-server.listen(PORT, () => {
+// GET /status — status dos jobs agendados
+app.get("/status", (req, res) => {
+  const status = getJobStatus();
+  res.json(status);
+});
+
+// POST /run — disparo manual de um job (útil para testes sem aguardar o cron)
+app.post("/run", async (req, res) => {
+  try {
+    const payload = req.body || {};
+    const result = await runJob(payload.job || "daily", payload);
+    res.json({ started: true, result });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// ── Start Server ───────────────────────────────────────────────────────────
+const server = app.listen(PORT, () => {
   log.info(`🚀 Gamefik Social Engine rodando na porta ${PORT}`);
-  log.info(`   Health: http://localhost:${PORT}/health`);
-  log.info(`   Status: http://localhost:${PORT}/status`);
-  log.info(`   Run:    POST http://localhost:${PORT}/run`);
+  log.info(`   Health:    http://localhost:${PORT}/health`);
+  log.info(`   Status:    http://localhost:${PORT}/status`);
+  log.info(`   Run:       POST http://localhost:${PORT}/run`);
+  log.info(`   Dashboard: http://localhost:${PORT}/`);
 });
 
-// ── REGISTRAR CRON JOBS ────────────────────────────────────────────────────
-
+// ── Registrar Cron Jobs ────────────────────────────────────────────────────
 registerCronJobs();
 
-// ── GRACEFUL SHUTDOWN ──────────────────────────────────────────────────────
-
+// ── Graceful Shutdown ──────────────────────────────────────────────────────
 process.on("SIGTERM", () => {
   log.info("SIGTERM recebido — encerrando gracefully...");
   server.close(() => process.exit(0));
@@ -85,7 +95,6 @@ process.on("SIGINT", () => {
 
 process.on("uncaughtException", (err) => {
   log.error("uncaughtException:", err);
-  // Não mata o processo — mantém o serviço vivo
 });
 
 process.on("unhandledRejection", (reason) => {
