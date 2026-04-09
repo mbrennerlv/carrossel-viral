@@ -33,29 +33,23 @@ const jobState = {
 // ── REGISTRO DOS CRON JOBS ─────────────────────────────────────────────────
 
 export function registerCronJobs() {
-  log.info("📅 Registrando cron jobs do pipeline de 4 agentes...");
+  // ⚠️ PIPELINE AUTOMÁTICO DESATIVADO — Estratégia de carrosseis virais pausada.
+  // Os agentes ainda podem ser executados manualmente:
+  //   node agents/agent1_research.mjs
+  //   node agents/agent2_approval_metrics.mjs
+  //   node agents/agent3_production.mjs
+  //   node agents/agent4_publish.mjs
+  //   node agents/agent_traffic_inject.mjs   ← agente de tráfego (ativo)
+  //   node agents/agent_traffic_publish.mjs  ← publica no Meta Ads (ativo)
+  //
+  // Para reativar: descomente os cron.schedule abaixo e reinicie o servidor.
 
-  // Agent 1 — pesquisa diária às 08:00
-  cron.schedule("0 8 * * *", () => runJob("agent1"), { timezone: TZ });
+  // cron.schedule("0 8 * * *",    () => runJob("agent1"), { timezone: TZ }); // Agent 1 — pesquisa 08:00
+  // cron.schedule("*/30 * * * *", () => runJob("agent2"), { timezone: TZ }); // Agent 2 — aprovações 30min
+  // cron.schedule("0 11 * * *",   () => runJob("agent3"), { timezone: TZ }); // Agent 3 — imagens 11:00
+  // cron.schedule("15 11 * * *",  () => runJob("agent4"), { timezone: TZ }); // Agent 4 — Instagram 11:15
 
-  // Agent 2 — polling de aprovações a cada 30 minutos
-  cron.schedule("*/30 * * * *", () => runJob("agent2"), { timezone: TZ });
-
-  // Agent 3 — produção de imagens às 11:00
-  cron.schedule("0 11 * * *", () => runJob("agent3"), { timezone: TZ });
-
-  // Agent 4 — publicação no Instagram às 11:15
-  cron.schedule("15 11 * * *", () => runJob("agent4"), { timezone: TZ });
-
-  log.info("✅ Cron jobs registrados", {
-    jobs: [
-      "agent1: pesquisa (08:00 diário)",
-      "agent2: aprovações (a cada 30min)",
-      "agent3: produção de imagens (11:00 diário)",
-      "agent4: publicação Instagram (11:15 diário)",
-    ],
-    timezone: TZ,
-  });
+  log.info("⏸  Cron jobs do pipeline de carrosseis DESATIVADOS (execução apenas manual).");
 }
 
 // ── EXECUÇÃO DE JOBS ───────────────────────────────────────────────────────
